@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Rigori e Punizioni</title>
+<meta name="description" content="Gioco di calcio 3D nel browser: rigori e punizioni con difficoltà progressiva.">
+<meta name="theme-color" content="#0a0f16">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Rigori">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preload" href="vendor/three.min.js" as="script" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="scene"></canvas>
+<canvas id="touch" aria-label="Campo: fai uno swipe dalla palla verso la porta per tirare"></canvas>
+<div id="shade"></div>
+
+<header id="hud" hidden>
+  <div class="row"><div><strong id="title"></strong><div id="pips" role="img"></div></div>
+  <div class="right"><b id="points">0</b><span id="target"></span></div>
+  <button id="pause-btn" aria-label="Pausa"><i></i><i></i></button></div>
+  <div class="chips"><span id="dist"></span><span id="wind" role="img"><b>➜</b> <span></span></span></div>
+</header>
+
+<div id="call" role="status"><strong></strong><span></span><small></small></div>
+<div id="flash" role="status"></div>
+<div id="hint" hidden><i id="finger"></i><p></p></div>
+
+<main>
+  <section id="home" class="screen" hidden>
+    <h1>Rigori<br>e Punizioni</h1>
+    <nav>
+      <button id="go-career" class="big"><strong>Carriera</strong><small id="career-sub"></small></button>
+      <div class="pair">
+        <button id="go-penalty"><strong>Rigori</strong><small>Record <span id="best-penalty"></span></small></button>
+        <button id="go-freekick"><strong>Punizioni</strong><small>Record <span id="best-freekick"></span></small></button>
+      </div>
+      <button class="mute plain"></button>
+    </nav>
+  </section>
+  <section id="levels" class="screen" hidden>
+    <div class="head"><h2>Carriera</h2><button class="to-home plain">Indietro</button></div>
+    <ol id="level-list"></ol>
+  </section>
+  <section id="pause" class="screen card" hidden>
+    <h2>Pausa</h2>
+    <button id="resume" class="big"><strong>Riprendi</strong></button>
+    <button class="to-home">Torna al menu</button><button class="mute plain"></button>
+  </section>
+  <section id="end" class="screen card" hidden>
+    <h2></h2><div id="end-stars"></div><p id="end-text"></p>
+    <button id="end-next" class="big"><strong>Prossimo livello</strong></button>
+    <button id="end-again">Rigioca</button><button class="to-home plain">Menu</button>
+  </section>
+</main>
+<div id="loading"><p>Si accendono i riflettori</p></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
