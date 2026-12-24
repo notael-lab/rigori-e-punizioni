@@ -13,8 +13,24 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="preload" href="vendor/three.min.js" as="script" crossorigin>
-<link rel="stylesheet" href="style.css">
+<script type="importmap">{
+ "imports": {
+  "./js/audio.js": "./js/audio.js?v=c34c477cc0",
+  "./js/figure.js": "./js/figure.js?v=8523aa43ee",
+  "./js/input.js": "./js/input.js?v=00320b2e5e",
+  "./js/keeper.js": "./js/keeper.js?v=208c5ada2f",
+  "./js/levels.js": "./js/levels.js?v=d24ec29b4f",
+  "./js/main.js": "./js/main.js?v=643a2309c6",
+  "./js/motion-data.js": "./js/motion-data.js?v=1cde555422",
+  "./js/motion.js": "./js/motion.js?v=9b333f589f",
+  "./js/physics.js": "./js/physics.js?v=5200d94f99",
+  "./js/stadium.js": "./js/stadium.js?v=0cfa031572",
+  "./js/world.js": "./js/world.js?v=d7f38d6518",
+  "./vendor/three.min.js": "./vendor/three.min.js?v=ce894828f0"
+ }
+}</script>
+<link rel="modulepreload" href="./vendor/three.min.js?v=ce894828f0">
+<link rel="stylesheet" href="./style.css?v=bfbb0f8087">
 </head>
 <body>
 <canvas id="scene"></canvas>
@@ -60,6 +76,28 @@
   </section>
 </main>
 <div id="loading"><p>Si accendono i riflettori</p></div>
-<script type="module" src="js/main.js"></script>
+<script>
+// Avvio: se qualcosa fallisce (di solito file di versioni diverse in cache) riscarica tutto una volta, poi spiega l'errore.
+(function () {
+  var KEY = 'riprova-avvio', box = document.getElementById('loading'), done = false;
+  function flag(v) { try { if (v === undefined) return sessionStorage.getItem(KEY); v ? sessionStorage.setItem(KEY, v) : sessionStorage.removeItem(KEY); } catch (e) { return '1'; } }
+  function refresh() {
+    var map = JSON.parse(document.querySelector('script[type=importmap]').textContent).imports, urls = [document.querySelector('link[rel=stylesheet]').href];
+    for (var k in map) urls.push(map[k], k);
+    return Promise.all(urls.map(function (u) { return fetch(u, { cache: 'reload' }).catch(function () {}); })).then(function () { location.reload(); });
+  }
+  window.bootFailed = function (e) {
+    if (done) return; done = true; console.error(e);
+    var gl = null; try { gl = document.createElement('canvas').getContext('webgl2'); } catch (x) {}
+    if (gl && !flag()) { flag('1'); box.innerHTML = '<p>Aggiorno il gioco</p>'; refresh(); return; }
+    box.innerHTML = '<div><p></p><small></small><br><button>Riprova</button></div>';
+    box.querySelector('p').textContent = gl ? 'Il gioco non si avvia.' : 'Questo browser non offre la grafica 3D (WebGL 2) necessaria. Prova ad aggiornarlo.';
+    box.querySelector('small').textContent = gl ? 'Errore: ' + (e && e.message || e) : '';
+    box.querySelector('button').onclick = refresh;
+  };
+  window.bootOk = function () { done = true; flag(''); };
+})();
+</script>
+<script type="module">import('./js/main.js').then((m) => m.ready).then(bootOk, bootFailed);</script>
 </body>
 </html>

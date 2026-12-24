@@ -53,5 +53,6 @@ i { font-style: normal; } #level-list i { font-size: 15px; color: var(--yellow);
 #finger { position: absolute; left: -23px; top: -23px; width: 46px; height: 46px; border-radius: 50%; background: rgb(255 255 255 / .35); border: 3px solid #fff; animation: swipe 1.7s infinite; }
 @keyframes swipe { 0%, 12% { transform: translate(var(--x0), var(--y0)); opacity: 0; } 20% { transform: translate(var(--x0), var(--y0)); opacity: 1; } 62% { transform: translate(var(--x1), var(--y1)); opacity: 1; } 78%, 100% { transform: translate(var(--x1), var(--y1)); opacity: 0; } }
 #loading { position: fixed; inset: 0; display: grid; place-items: center; background: var(--night); font-size: 20px; padding: 24px; text-align: center; }
+#loading small { display: block; padding: 8px 0 16px; color: var(--dim); } #loading button { background: var(--yellow); color: #17130a; font-weight: 700; }
 @media (max-height: 480px) { h1 { font-size: 40px; padding-top: 0; } h1 br { display: none; } #call { top: 12%; } #call strong { font-size: 46px; } .card { padding-top: 14px; gap: 6px; } nav { gap: 6px; } button { min-height: 44px; padding-block: 5px; } #end-stars { font-size: 30px; } }
 @media (prefers-reduced-motion: reduce) { #call.on strong { animation: none; } }

@@ -26,6 +26,7 @@ Nessuna build: sono file statici.
 
 ```sh
 npm start   # http://localhost:8000
+npm run stamp  # dopo ogni modifica: aggiorna le versioni dei file in index.html
 npm test    # fisica, regole e curva di difficoltà
 ```
 

@@ -126,9 +126,7 @@ function pause(p) { if (!run || !$('#end').hidden) return; paused = p; show(p ? 
 
 async function boot() {
   await Promise.allSettled(['400 20px "Bowlby One"', '700 20px "Archivo Narrow"', '500 20px "Archivo Narrow"'].map((f) => document.fonts.load(f)));
-  try { const { World } = await import('./world.js'); world = new World($('#scene')); } catch (e) {
-    console.error(e); $('#loading').innerHTML = '<p>Il gioco richiede WebGL 2. Aggiorna il browser o attiva l’accelerazione grafica.</p>'; return;
-  }
+  const { World } = await import('./world.js'); world = new World($('#scene'));
   const draw = bindSwipe($('#touch'), { enabled: () => canShoot && !paused, onShot: shoot, onWeak: () => flash('Swipe più lungo, dalla palla verso la porta') });
   $('#touch').addEventListener('click', () => { if (shotTimer > 0 && shotTimer < 1.5) advance(); });
   $('#go-career').onclick = levels; $('#go-penalty').onclick = () => start({ mode: 'penalty' }); $('#go-freekick').onclick = () => start({ mode: 'freekick' });
@@ -148,4 +146,5 @@ async function boot() {
   requestAnimationFrame(tick);
   if (new URLSearchParams(location.search).has('debug')) window.game = { world, get run() { return run; }, start, shoot };
 }
-boot();
+/** index.html attende questa promessa e gestisce gli errori d'avvio. */
+export const ready = boot();
