@@ -142,7 +142,7 @@ export function planKeeper(shot, startX, skill, rng = Math.random) {
   const dx = aim.x - from.x, dy = aim.y - from.y;
   const D = Math.hypot(dx, dy) || 1e-6;
   return {
-    from, aim, delay,
+    from, aim, delay, speed: skill.speed,
     /** Mani, bacino e piedi nel piano di porta. */
     pose(t) {
       const s = Math.min(D, skill.speed * Math.max(0, t - delay));

@@ -27,47 +27,101 @@ export class Keeper extends Figure {
       if (hop > 0) f.x = lerp(f.x, want, 0.35);
     }
     const mid = (this.feet[0].x + this.feet[1].x) / 2; this.x = lerp(this.x, mid * 0.5 + x * 0.5, 1 - Math.exp(-dt * 12) || 1);
-    const p = idle(time, newPose()), br = Math.sin(time * 5.6), tilt = clamp((mid - this.x) * 1.2, -0.15, 0.15);
+    const p = idle(time, newPose()), amp = 0.55 + 0.45 * Math.sin(time * 0.9), br = Math.sin(time * 5.2 + Math.sin(time * 1.3)) * amp, sway = Math.sin(time * 1.7) * 0.5 + Math.sin(time * 2.9 + 1) * 0.3, tilt = clamp((mid - this.x) * 1.2, -0.15, 0.15) + sway * 0.035;
+    this.x += sway * 0.0006;
     p[0] = this.x; p[1] = (0.83 + br * 0.012 - load * 0.09 + hop * 0.07) * this.scale; p[2] = KEEPER_Z - 0.1;
-    setQ(p, 3, V(tilt * 0.5, 1, 0.3 + load * 0.08), V(0, 0, 1)); setQ(p, 7, V(tilt, 1, 0.52 + load * 0.12), V(tilt, 0, 1)); setQ(p, 11, V(0, 1, 0.12), V(-this.x * 0.05, -0.12, 1));
+    setQ(p, 3, V(tilt * 0.5, 1, 0.3 + load * 0.08), V(0, 0, 1)); setQ(p, 7, V(tilt, 1, 0.52 + load * 0.12), V(tilt + sway * 0.06, 0, 1)); setQ(p, 11, V(0, 1, 0.12), V(-this.x * 0.05, -0.12, 1));
     this.fk(p);
     this.feet.forEach((f, i) => { this.ik(p, LEG, i, V(f.x, 0.078 + f.y + hop * 0.07, KEEPER_Z + (i ? 0.02 : -0.03)), V(f.s * 0.5, 0, 1)); setD(p, LEG + i * 9 + 6, V(f.s * 0.42, -0.1 - f.y * 4 - hop * 0.6, 1)); });
     for (const [i, s] of [[0, -1], [1, 1]]) {
-      const w = Math.sin(time * 5.6 + i * 0.7) * 0.012;
-      this.ik(p, ARM, i, V(this.x + s * (0.4 + load * 0.06), 0.98 + w - load * 0.04 + hop * 0.06, KEEPER_Z + 0.36), V(s, -0.75, -0.35)); setD(p, ARM + i * 9 + 6, V(s * 0.12, 0.25, 1));
+      const w = Math.sin(time * 5.2 + Math.sin(time * 1.3) - 0.5 - i * 0.5) * 0.014 * amp + Math.sin(time * 1.9 + i * 2) * 0.012;
+      this.ik(p, ARM, i, V(this.x + s * (0.33 + load * 0.08), 0.93 + w - load * 0.03 + hop * 0.06, KEEPER_Z + 0.42), V(s * 0.6, -0.8, -0.55)); setD(p, ARM + i * 9 + 6, V(s * 0.12, 0.25, 1));
     }
     return p;
   }
 
-  /** Tuffo guidato dal piano fisico: le mani coincidono con quelle usate per decidere la parata. */
-  dive(plan, t, time, dt, ball) {
-    const q = plan.pose(t), from = plan.from, dx = plan.aim.x - from.x, s = Math.sign(dx) || 1, near = s > 0 ? 1 : 0, far = 1 - near;
-    const done = clamp(Math.hypot(q.hand.x - from.x, q.hand.y - from.y) / (Math.hypot(dx, plan.aim.y - from.y) || 1), 0, 1), wide = clamp(Math.abs(dx) / 1.1, 0, 1), k = ease(done * 1.7);
-    const p = this.ready(from.x, time, 0.0001, 0), lean = q.lean, late = lean * ease(done * 1.25), dip = Math.sin(clamp(done * 2.4, 0, 1) * Math.PI) * 0.1 * wide;
-    p[0] = lerp(p[0], q.hip.x, k); p[1] = Math.max(0.24, lerp(p[1], q.hip.y, ease(done * 1.25)) - dip); p[2] = lerp(p[2], KEEPER_Z, k);
-    const lead = Math.min(1.62, Math.abs(lean) * 1.12) * s;
-    setQ(p, 3, V(Math.sin(late * 0.94), Math.cos(late * 0.94), 0.3 * (1 - k)), V(s * 0.25 * k * wide, 0, 1)); setQ(p, 7, V(Math.sin(lead), Math.cos(lead), 0.5 * (1 - k)), V(-s * 0.12 * k * wide, 0, 1));
-    const look = ball.clone().sub(V(q.hand.x - Math.sin(lean) * 0.5, q.hand.y - Math.cos(lean) * 0.5, KEEPER_Z)); look.z = Math.max(0.5, look.z); setQ(p, 11, V(Math.sin(lead * 0.62), Math.cos(lead * 0.62), 0.1), look.normalize());
-    this.fk(p);
-    const up = V(Math.sin(lean), Math.cos(lean), 0), out = V(Math.cos(lean), -Math.sin(lean), 0).multiplyScalar(s), leg = (i, th, ca, w) => { for (const [o, v] of [[0, th], [3, ca]]) setD(p, LEG + i * 9 + o, V().fromArray(p, LEG + i * 9 + o).lerp(v.normalize(), w)); };
-    // gamba vicina: passo laterale, spinta finché regge, poi si distende
-    const st = this.feet[near], px = st.x + s * 0.3 * ease(done * 4) * wide, foot = V(px, 0.08 + Math.sin(clamp(done * 4, 0, 1) * Math.PI) * 0.05 * wide, KEEPER_Z), stretch = this.j.hip[near].distanceTo(foot) / (0.88 * this.scale);
-    this.ik(p, LEG, near, foot, V(s * 0.6, 0, 1)); setD(p, LEG + near * 9 + 6, V(s * 0.75, -0.25 - 1.3 * k * wide, 0.7));
-    leg(near, up.clone().multiplyScalar(-1).add(V(0, 0, 0.12)), up.clone().multiplyScalar(-1).add(V(0, 0, -0.42)), ease((stretch - 0.97) / 0.22) * wide);
-    // gamba lontana: il ginocchio sale e trascina il bacino
-    const drive = Math.sin(clamp(done * 1.25, 0, 1) * Math.PI * 0.8) * wide;
-    if (wide > 0.3) { leg(far, up.clone().multiplyScalar(-0.72).addScaledVector(out, -0.12).add(V(0, 0, 0.25 + 0.75 * drive)), up.clone().multiplyScalar(-0.85).addScaledVector(out, -0.18).add(V(0, 0, -0.55 - 0.35 * drive)), ease(done * 2.6)); setD(p, LEG + far * 9 + 6, V(s * 0.2, -0.75, 0.55)); }
-    else this.ik(p, LEG, far, V(this.feet[far].x, 0.08 + Math.max(0, p[1] - 0.95), KEEPER_Z), V(-s * 0.5, 0, 1));
-    this.mix(p, dt, 34); this.hands(this.pose, q.hand, up, s, k, wide, near);
+  /**
+   * Prepara il tuffo: l'arrivo delle mani (punto e istante) viene dalla fisica della parata,
+   * il resto del tempo è diviso fra carico, spinta e volo balistico.
+   */
+  plan3(plan, shot, outcome) {
+    const full = plan.delay + Math.hypot(plan.aim.x - plan.from.x, plan.aim.y - plan.from.y) / plan.speed;
+    const end = outcome.result === 'save' ? outcome.t : clamp(full, shot.T, shot.T + 0.24), o = plan.pose(end), q = { lean: o.lean, hand: { x: o.hand.x, y: o.hand.y }, hip: { x: o.hip.x, y: o.hip.y } };
+    if (outcome.result === 'save') { // le mani vanno sulla palla, non dove l'intervento sarebbe finito
+      const dx = outcome.point.x - q.hand.x, dy = outcome.point.y - q.hand.y; q.hand.x += dx; q.hand.y += dy; q.hip.x += dx * 0.75; q.hip.y = clamp(q.hip.y + dy * 0.5, 0.25, 1.35);
+    }
+    const s = Math.sign(q.hand.x - plan.from.x) || 1;
+    const Td = clamp(end - plan.delay + 0.12, 0.44, 0.78), wide = ease(Math.abs(q.hand.x - plan.from.x) / 1.15);
+    return { q, s, end, start: end - Td, Td, wide, near: s > 0 ? 1 : 0, hand: V(q.hand.x, q.hand.y, KEEPER_Z + 0.08) };
   }
 
-  hands(p, hand, up, s, k, wide, near) {
-    this.fk(p); const c = V(hand.x, hand.y, KEEPER_Z + 0.1), side = V(up.y, -up.x, 0);
-    for (let i = 0; i < 2; i++) {
-      const sg = i ? 1 : -1, tgt = c.clone().addScaledVector(side, sg * 0.1).addScaledVector(up, i === near ? -0.04 : -0.1).add(V(0, 0, 0.02)), w = ease(k * 1.4), base = this.j.wrist[i].clone();
-      this.ik(p, ARM, i, base.lerp(tgt, w), V(sg * 0.8, -0.3, -0.5).addScaledVector(up, -0.3)); setD(p, ARM + i * 9 + 6, up.clone().multiplyScalar(0.9).add(V(-sg * 0.12, 0, 0.35)).lerp(V(sg * 0.12, 0.25, 1), 1 - w));
-      this.thumb[i].copy(side).multiplyScalar(-sg).add(V(0, 0, 0.1));
+  dive(D, t, ball) {
+    const { q, s, near, wide, Td } = D, far = 1 - near, S = this.scale;
+    if (!D.p0) { // fotografa la posizione d'attesa da cui parte
+      D.p0 = this.pose.slice(); const j = this.fk(D.p0); D.w0 = j.wrist.map((v) => v.clone()); D.a0 = j.ankle.map((v) => v.clone()); D.f0 = [0, 1].map((i) => V().fromArray(D.p0, LEG + i * 9 + 6));
+      // bacino: accelera durante la spinta, poi vola a velocità costante sotto la gravità
+      const Tf = Td * 0.46, Tp = Td - Tf, dx = q.hip.x - D.p0[0], vx = dx / (Tp * 0.5 + Tf), y1 = lerp(lerp(D.p0[1], 0.98 * S, 0.4), 0.66, wide * clamp((1 - q.hip.y) / 0.6, 0, 1)), vy = clamp((q.hip.y - y1 + 0.5 * G * Tf * Tf) / Tf, -2.2, 4.4);
+      Object.assign(D, { Tf, Tp, vx, y1, vy, y0: D.p0[1], x0: D.p0[0], fix: q.hip.y - (y1 + vy * Tf - 0.5 * G * Tf * Tf) });
     }
+    const e = t - D.start, u = clamp(e / Td, 0, 1), p = D.p0.slice(), at = (a, b) => ease((u - a) / (b - a)), rise = Math.max(0, q.hand.y - 2.05);
+    if (e < D.Tp) {
+      const k = e / D.Tp, k2 = k * k, k3 = k2 * k, dip = 0.13 * wide + 0.05; // Hermite con un affondo prima dello stacco
+      p[0] = D.x0 + 0.5 * D.vx * D.Tp * k2;
+      p[1] = D.y0 * (2 * k3 - 3 * k2 + 1) + D.y1 * (3 * k2 - 2 * k3) + D.vy * D.Tp * (k3 - k2) * 0.8 - dip * Math.sin(Math.PI * Math.min(1, k * 1.15)) ** 2;
+    } else { const f = Math.min(e - D.Tp, D.Tf); p[0] = D.x0 + D.vx * (D.Tp * 0.5 + f); p[1] = D.y1 + D.vy * f - 0.5 * G * f * f + D.fix * (f / D.Tf); }
+    p[1] = Math.max(0.2, p[1]); p[2] = lerp(D.p0[2], KEEPER_Z, at(0.1, 0.9));
+
+    // la torsione parte dal petto, il bacino la segue
+    const L = q.lean * (0.35 + 0.65 * wide), lc = L * (0.16 * at(0, 0.25) + 0.94 * at(0.14, 0.92)), lp = L * (0.98 * at(0.3, 1) - 0.08 * Math.sin(Math.PI * at(0, 0.4)));
+    const open = Math.sin(Math.PI * at(0, 0.85)) * 0.42 * wide, bend = 0.52 * (1 - at(0.2, 0.7)) - 0.17 * wide * at(0.5, 0.95);
+    const zP = V(s * open * 0.6 + s * 0.12 * wide * at(0.5, 1), 0, 1), up = V(Math.sin(lp), Math.cos(lp), 0), side = V(Math.cos(lp), -Math.sin(lp), 0).multiplyScalar(s), upC = V(Math.sin(lc), Math.cos(lc), 0);
+    setQ(p, 3, up.clone().add(V(0, 0, 0.3 * (1 - at(0.2, 0.65)))), zP); setQ(p, 7, upC.clone().add(V(0, 0, bend)), V(s * open, 0, 1));
+    const eye = ball.clone().sub(V(p[0] + upC.x * 0.7, p[1] + upC.y * 0.7, KEEPER_Z)); eye.z = Math.max(0.35, eye.z); eye.normalize(); eye.y = Math.max(eye.y, -0.6);
+    const hq = basis(V(Math.sin(lc * 0.66), Math.cos(lc * 0.66), 0.06), eye); hq.slerp(new T.Quaternion().fromArray(D.p0, 11), 1 - at(0, 0.3)); hq.toArray(p, 11);
+    { // il corpo si allunga quanto serve perché le mani arrivino davvero al punto d'incontro
+      const j = this.fk(p), c = j.sh[0].clone().lerp(j.sh[1], 0.5), r = D.hand.clone().sub(c), len = r.length(), line = r.clone().divideScalar(len || 1);
+      const arm = (j.sh[near].distanceTo(j.elbow[near]) + j.elbow[near].distanceTo(j.wrist[near])) * 0.98 + 0.05 * S;
+      if (wide > 0.01) line.lerp(upC, 0.6 * wide).normalize(); // spalle, braccia e palla su un'unica linea
+      const go = D.hand.clone().addScaledVector(line, -arm).sub(c).multiplyScalar(len > arm ? 1 : wide).clampLength(0, 0.6).multiplyScalar(at(0.25, 0.95));
+      p[0] += go.x; p[1] = Math.max(0.2, p[1] + go.y); p[2] += go.z;
+    }
+    this.fk(p);
+
+    // gamba vicina: passo di potenza verso la palla, spinta fino alla punta, poi resta distesa in scia
+    const step = at(0.03, 0.27), foot = D.a0[near].clone(); foot.x += s * (0.3 * wide + 0.02) * step; foot.y += Math.sin(Math.PI * step) * 0.075 * wide + at(0.4, 0.56) * 0.09 * wide;
+    if (rise > 0) foot.y += rise * at(0.55, 1);
+    this.ik(p, LEG, near, foot, V(s * 0.75, 0, 1)); D.f0[near].clone().lerp(V(s * 0.8, -0.05, 0.75), step).add(V(0, -1.5 * at(0.38, 0.62) * wide, 0)).normalize().toArray(p, LEG + near * 9 + 6);
+    const free = (i, th, ca, w) => { for (const [o, v] of [[0, th], [3, ca]]) setD(p, LEG + i * 9 + o, V().fromArray(p, LEG + i * 9 + o).lerp(v.normalize(), w)); };
+    const dn = up.clone().negate(), Z = V(0, 0, 1), dir = (a, b, c) => dn.clone().multiplyScalar(a).addScaledVector(side, b).addScaledVector(Z, c);
+    free(near, dir(0.96, 0.02, -0.06), dir(0.88, 0.02, -0.42), at(0.55, 0.86) * wide);
+    // gamba lontana: spinge per un attimo, poi il ginocchio sale e dà slancio
+    const f2 = D.a0[far].clone(); f2.y += at(0.2, 0.4) * 0.05 + rise * at(0.55, 1); this.ik(p, LEG, far, f2, V(-s * 0.5 + s * 0.7 * at(0, 0.3), 0, 1));
+    const dr = at(0.36, 0.66), se = at(0.66, 1); free(far, dir(lerp(0.35, 0.8, se), lerp(-0.05, -0.26, se), lerp(0.95, 0.42, se)), dir(lerp(0.8, 0.74, se), -0.12, lerp(-0.55, -0.68, se)), dr * wide);
+    V().fromArray(p, LEG + far * 9 + 6).lerp(dir(0.8, 0, 0.55).normalize(), at(0.24, 0.5) * wide).normalize().toArray(p, LEG + far * 9 + 6);
+
+    // nessuna gamba sotto il prato: ginocchio e caviglia si appoggiano
+    this.fk(p); for (let i = 0; i < 2; i++) {
+      const o = LEG + i * 9, hip = this.j.hip[i], kn = this.j.knee[i], an = this.j.ankle[i];
+      const lift = (from, to, min, at0) => { if (to.y >= min) return to; const l = from.distanceTo(to), v = to.clone().sub(from).divideScalar(l), y = clamp((min - from.y) / l, -1, 1), hz = Math.hypot(v.x, v.z) || 1e-4, b2 = clamp((min - to.y) / 0.12, 0, 1); v.x += (-s * hz - v.x) * b2 * 0.6 - s * 0.25 * b2; v.z -= 0.12 * b2; const c = Math.sqrt(1 - y * y) / (Math.hypot(v.x, v.z) || 1e-4); v.set(v.x * c, y, v.z * c); v.toArray(p, at0); return from.clone().addScaledVector(v, l); };
+      const shin = an.clone().sub(kn), k2 = lift(hip, kn, 0.075, o); lift(k2, k2.clone().add(shin), 0.085, o + 3);
+      if (p[o + 7] < 0 && k2.clone().add(shin).y < 0.16) { const f = V().fromArray(p, o + 6); f.y *= ease((k2.y + shin.y) / 0.16); f.normalize().toArray(p, o + 6); }
+    }
+
+    // cosce e tibie non ruotano più in fretta di quelle di un atleta
+    const el = Math.max(1e-3, t - (D.lt ?? t - 1 / 60)); D.lt = t; D.legs ??= [0, 3, 9, 12].map((o) => V().fromArray(D.p0, LEG + o));
+    [0, 3, 9, 12].forEach((o, i) => { const a = D.legs[i], b = V().fromArray(p, LEG + o), ang = a.angleTo(b), max = (o % 9 ? 19 : 15) * el; if (ang > max) b.lerpVectors(a, b, max / ang).normalize(); a.copy(b); b.toArray(p, LEG + o); });
+
+    // braccia: prima caricano verso il basso, poi frustano ad arco fino al punto d'incontro
+    this.fk(p); const across = V(upC.y, -upC.x, 0), c = this.j.chest;
+    for (let i = 0; i < 2; i++) {
+      const sg = i ? 1 : -1, lead = i === near, x = clamp((u - (lead ? 0.08 : 0.13)) / (lead ? 0.92 : 0.87), 0, 1), w = x ** 1.7 * (1 + 0.7 * (1 - x)), tgt = D.hand.clone().addScaledVector(across, sg * 0.105).addScaledVector(upC, lead ? -0.02 : -0.08);
+      const mid = lead ? V(c.x + s * 0.55, c.y - 0.12, KEEPER_Z + 0.5) : V(c.x + s * 0.2 + upC.x * 0.42, c.y + upC.y * 0.42, KEEPER_Z + 0.66), m = 1 - w, from = D.w0[i].clone().add(V(s * (p[0] - D.x0) * s, (p[1] - D.y0) - 0.1 * Math.sin(Math.PI * clamp(u / 0.4, 0, 1)), 0));
+      const hand = from.multiplyScalar(m * m).addScaledVector(mid, 2 * m * w).addScaledVector(tgt, w * w);
+      this.ik(p, ARM, i, hand, V(sg * 0.7, -0.45, -0.5).lerp(across.clone().multiplyScalar(sg * 0.8).add(V(0, 0, -0.35)), at(0.35, 0.8)));
+      const fo = V().fromArray(p, ARM + i * 9 + 3); fo.addScaledVector(Z, 0.35).add(V(0, 0.25 * (1 - w), 0)).normalize().toArray(p, ARM + i * 9 + 6);
+      this.thumb[i].copy(across).multiplyScalar(-sg).add(V(0, 0.35 * (1 - w), 0.1));
+    }
+    this.pose.set(p); this.fresh = false;
   }
 
   mix(p, dt, rate) { if (this.fresh) { this.pose.set(p); this.fresh = false; } else blend(this.pose, p, 1 - Math.exp(-dt * rate)); }
@@ -75,18 +129,20 @@ export class Keeper extends Figure {
   /** ctx: { phase, t, x, plan, shot, time, ball, caught } */
   update(ctx, dt) {
     const { t, plan, shot } = ctx; this.thumb ??= [V(1, 0.2, 0), V(-1, 0.2, 0)]; this.last = this.last ?? newPose(); this.last.set(this.pose);
-    const live = plan && t > plan.delay;
-    if (!live) { this.thumb[0].set(1, 0.35, 0); this.thumb[1].set(-1, 0.35, 0); this.mix(this.ready(ctx.x, ctx.time, dt, plan ? t : null), dt, 26); }
+    if (!plan) this.D = null; else this.D ??= this.plan3(plan, shot, ctx.outcome);
+    const D = this.D;
+    if (!D || t <= D.start) { this.thumb[0].set(1, 0.35, 0); this.thumb[1].set(-1, 0.35, 0); this.mix(this.ready(ctx.x, ctx.time, dt, plan ? t : null), dt, 26); }
     else {
-      const big = Math.abs(plan.aim.x - plan.from.x) > 0.75, end = shot.T + 0.06;
+      const big = D.wide > 0.7, end = D.end;
       if (t <= end || !big) {
-        if (t <= end) this.dive(plan, t, ctx.time, dt, ctx.ball);
+        if (t <= end) this.dive(D, t, ctx.ball);
         else { // parata in piedi: si ricompone, con la palla al petto se l'ha presa
-          const k = ease((t - end) / 0.5), p = this.ready(this.feet[0].x * 0.5 + this.feet[1].x * 0.5, ctx.time, dt, null); p[1] += 0.06 * k;
+          if (!D.back) { D.back = true; this.feet.forEach((f, i) => { f.x = this.j.ankle[i].x; f.t = 1; }); this.x = this.pose[0]; }
+          const k = ease((t - end) / 0.5), p = this.ready((this.feet[0].x + this.feet[1].x) / 2, ctx.time, dt, null); p[1] += 0.06 * k;
           if (ctx.caught) { this.fk(p); for (let i = 0; i < 2; i++) { const sg = i ? 1 : -1; this.ik(p, ARM, i, this.j.chest.clone().add(V(sg * 0.12, -0.02, 0.33)), V(sg, -0.8, -0.2)); setD(p, ARM + i * 9 + 6, V(-sg * 0.5, 0.2, 0.7)); } }
           this.mix(p, dt, 9);
         }
-      } else { this.rag ??= new Ragdoll(this, this.last, dt, Math.sign(plan.aim.x - plan.from.x) || 1, ctx.caught); this.rag.step(dt); this.rag.read(this.pose); }
+      } else { this.rag ??= new Ragdoll(this, this.last, dt, D, ctx.caught); this.rag.step(dt); this.rag.read(this.pose); }
     }
     if (dt > 0) this.dt = dt;
     this.apply(this.pose);
@@ -108,20 +164,32 @@ function sidePose(fig, s, caught) {
   for (let i = 0; i < 2; i++) {
     const n = i === near, l = LEG + i * 9, r = ARM + i * 9;
     setD(p, l, n ? mix(-0.95, 0, 0.3) : mix(-0.72, 0.05, 0.62)); setD(p, l + 3, n ? mix(-0.8, 0, -0.55) : mix(-0.72, -0.08, -0.62)); setD(p, l + 6, mix(-0.75, 0, 0.5));
-    setD(p, r, n ? mix(0.86, -0.1, 0.5) : mix(0.35, 0.25, 0.85)); setD(p, r + 3, n ? mix(0.8, 0, 0.6) : mix(0.55, -0.55, 0.6)); setD(p, r + 6, a);
+    setD(p, r, n ? mix(0.86, -0.1, 0.5) : mix(0.2, -0.05, 0.95)); setD(p, r + 3, n ? mix(0.8, 0, 0.6) : mix(0.55, -0.55, 0.6)); setD(p, r + 6, a);
   }
   if (caught) { const j = fig.fk(p), c = j.chest.clone().add(mix(0.1, 0, 0.36)); for (let i = 0; i < 2; i++) { const y = (i === near ? -1 : 1) * 0.1; fig.ik(p, ARM, i, c.clone().add(V(0, y, 0)), mix(-0.8, y > 0 ? 0.6 : 0.1, i === near ? 0.7 : 0.1)); } }
   return p;
 }
 
+/** Dopo la scivolata si tira su: busto sollevato sull'avambraccio, ginocchia raccolte. */
+function propPose(fig, s, caught) {
+  const p = sidePose(fig, s, caught), near = s > 0 ? 1 : 0, far = 1 - near, m = (x, y, z) => V(s * x, y, z);
+  setQ(p, 3, m(0.93, 0.32, 0.05), V(0, 0.1, 1)); setQ(p, 7, m(0.72, 0.68, 0.16), V(0, 0, 1)); setQ(p, 11, m(0.25, 1, 0.1), V(0, 0, 1));
+  for (const [i, th, ca] of [[near, m(-0.72, -0.12, 0.68), m(-0.62, 0, -0.78)], [far, m(-0.55, 0.3, 0.78), m(-0.6, -0.62, -0.5)]]) { setD(p, LEG + i * 9, th); setD(p, LEG + i * 9 + 3, ca); }
+  if (!caught) { setD(p, ARM + near * 9, m(0.35, -0.93, 0.1)); setD(p, ARM + near * 9 + 3, m(0.35, -0.1, 0.93)); setD(p, ARM + far * 9, m(0.1, -0.8, 0.6)); setD(p, ARM + far * 9 + 3, m(0.5, -0.75, 0.45)); }
+  return p;
+}
+
+const POST_X = 3.72;
+
 class Ragdoll {
-  constructor(fig, last, dt, s, caught) {
+  constructor(fig, last, dt, D, caught) {
+    const { s } = D;
     const get = (p) => { const j = fig.fk(p); return [j.pelvis, j.neck, j.head, ...j.hip, ...j.sh, ...j.elbow, ...j.wrist, ...j.knee, ...j.ankle].map((v) => v.clone()); };
     const a = get(last), b = (this.p = get(fig.pose)), h = 1 / Math.max(dt, 0.004); this.scale = fig.scale;
-    this.goal = get(sidePose(fig, s, caught)); this.goalMid = mean(this.goal);
+    this.goals = [sidePose(fig, s, caught), propPose(fig, s, caught)].map((p) => { const g = get(p), m = mean(g); return g.map((v) => v.sub(m)); });
     this.v = b.map((v, i) => { const u = v.clone().sub(a[i]).multiplyScalar(h); return u.clampLength(0, 8.5); });
     // evita scatti: le velocità dei singoli punti tendono a quella del bacino
-    const m = this.v[0].clone(); m.y = clamp(m.y, -2.5, 1.2); m.x = clamp(m.x, -4.6, 4.6); m.z *= 0.3; this.v.forEach((v) => v.lerp(m, 0.6));
+    const m = V(clamp(D.vx, -4.4, 4.4), clamp(D.vy - G * D.Tf, -3, 1.4), 0.1); this.v.forEach((v) => v.lerp(m, 0.55));
     this.len = STICKS.map(([i, k]) => b[i].distanceTo(b[k])); this.acc = 0; this.age = 0; this.hq = fig.pose.slice(11, 15); this.feet = [0, 1].map((i) => fig.pose.slice(LEG + i * 9 + 6, LEG + i * 9 + 9));
   }
 
@@ -133,18 +201,22 @@ class Ragdoll {
       this.acc -= h; this.age += h;
       p.forEach((q, i) => { old[i].copy(q); v[i].y -= G * h; q.addScaledVector(v[i], h); });
       // controllo muscolare: ogni parte cerca la posa di caduta attorno al baricentro, senza spingere il corpo
-      const c = mean(p).sub(this.goalMid), k = (0.004 + 0.02 * ease(this.age / 0.3)) * (1 - 0.86 * ease((this.age - 0.45) / 0.35)); // a terra si rilassa
-      p.forEach((q, i) => q.add(d.copy(this.goal[i]).add(c).sub(q).multiplyScalar(k)));
+      const c = mean(p), up = ease((this.age - 0.95) / 0.7), k = (0.003 + 0.017 * ease(this.age / 0.35)) * (1 - 0.8 * ease((this.age - 0.45) / 0.3) * (1 - up));
+      p.forEach((q, i) => q.add(d.copy(this.goals[0][i]).lerp(this.goals[1][i], up).add(c).sub(q).multiplyScalar(k)));
       for (let n = 0; n < 9; n++) {
         const pull = (i, k, l, w) => { d.subVectors(p[k], p[i]); const x = d.length() || 1e-5; d.multiplyScalar(((x - l) / x) * 0.5 * w); p[i].add(d); p[k].sub(d); };
         STICKS.forEach(([i, k], s) => pull(i, k, this.len[s], 1));
         for (const [i, k, l] of MIN) if (p[i].distanceTo(p[k]) < l) pull(i, k, l, 0.6);
-        p.forEach((q, i) => { if (q.y < RAD[i]) q.y = RAD[i]; });
+        p.forEach((q, i) => {
+          if (q.y < RAD[i]) q.y = RAD[i];
+          const px = Math.sign(q.x) * POST_X, r = RAD[i] + 0.07, ex = q.x - px, m = Math.hypot(ex, q.z); // non attraversa il palo
+          if (m < r) { q.x = px + (ex / (m || 1)) * r; q.z = (q.z / (m || 1)) * r; }
+        });
       }
       p.forEach((q, i) => v[i].subVectors(q, old[i]).divideScalar(h)); const drift = mean(v);
       p.forEach((q, i) => {
         v[i].lerp(drift, 1 - Math.exp(-h * 5)); // il corpo assorbe i moti interni
-        if (q.y <= RAD[i] + 0.004) { const k = Math.exp(-h * (this.age > 0.9 ? 11 : 5.5)); v[i].x *= k; v[i].z *= k; if (v[i].y > 0) v[i].y *= 0.5; }
+        if (q.y <= RAD[i] + 0.004) { const k = Math.exp(-h * (this.age > 0.9 ? 12 : 7.5)); v[i].x *= k; v[i].z *= k; if (v[i].y > 0) v[i].y *= 0.5; }
         v[i].multiplyScalar(Math.exp(-h * (this.age > 0.7 ? 3 : 0.8))); v[i].clampLength(0, 9);
       });
     }

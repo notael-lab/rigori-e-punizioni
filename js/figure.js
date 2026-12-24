@@ -226,7 +226,7 @@ export class Figure {
     this.group.scale.setScalar(1); this.group.updateMatrixWorld(true);
     const skeleton = new T.Skeleton(this.bones); this.group.scale.setScalar(scale);
     const std = (o) => new T.MeshStandardMaterial(o);
-    const cloth = (color, extra) => std({ color, roughness: 0.82, bumpMap: weaveMap(), bumpScale: 0.6, side: T.DoubleSide, ...extra });
+    const cloth = (color, extra) => std({ color, roughness: 0.82, bumpMap: weaveMap(), bumpScale: 0.6, side: T.DoubleSide, shadowSide: T.BackSide, ...extra });
     const mats = {
       skin: new T.MeshPhysicalMaterial({ color: tone, roughness: 0.52, sheen: 0.4, sheenColor: new T.Color('#ff9b7a'), sheenRoughness: 0.5 }),
       shirt: cloth('#ffffff', { map: shirtTexture(kit, number, name) }), trim: cloth(kit.trim), sleeves: cloth(kit.shirt), shorts: cloth(kit.shorts), socks: cloth(kit.socks),

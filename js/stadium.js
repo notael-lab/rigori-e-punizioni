@@ -12,7 +12,7 @@ export const THEMES = {
     env: 0.7, fog: '#b98f7d', exposure: 0.95, lamps: 0.55, crowd: 0.55, clouds: 0.9,
   },
   night: {
-    sky: ['#04060d', '#0a1122', '#18223a'], sun: '#eef4ff', sunI: 3.7, sunPos: [-24, 30, 14], fill: 2.4, hemi: 0.22, hemiC: ['#8ea6d8', '#26401f'],
+    sky: ['#04060d', '#0a1122', '#18223a'], sun: '#eef4ff', sunI: 3.7, sunPos: [-24, 30, 14], fill: 2.4, hemi: 0.6, hemiC: ['#8ea6d8', '#7d8c6c'],
     env: 0.3, fog: '#16233a', exposure: 0.95, lamps: 1, crowd: 0.4, clouds: 0.12,
   },
 };
@@ -319,7 +319,7 @@ export class Stadium {
     const light = (size) => {
       const l = new T.DirectionalLight(); l.castShadow = true; l.shadow.mapSize.set(size, size);
       Object.assign(l.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 1, far: 90 });
-      l.shadow.bias = -0.0004; l.shadow.normalBias = 0.02; l.shadow.radius = 3; scene.add(l, l.target); return l;
+      l.shadow.bias = -0.0004; l.shadow.normalBias = 0.05; l.shadow.radius = 4; l.shadow.intensity = 0.72; scene.add(l, l.target); return l;
     };
     this.sun = light(quality ? 2048 : 1024); this.fill = light(1024);
     this.cheer = 0;

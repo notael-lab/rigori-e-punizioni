@@ -197,7 +197,7 @@ export class World {
   // --- animazioni -----------------------------------------------------------
   animate(dt) {
     if (!this.setup) return; this.poseKicker(); if (this.setup.wall) this.poseWall();
-    this.keeper.update({ t: this.t, x: this.plan ? this.plan.from.x : this.swayX(), plan: this.phase === 'aim' ? null : this.plan, shot: this.shot, time: this.time, ball: this.ball.position, caught: this.caught }, dt);
+    this.keeper.update({ t: this.t, x: this.plan ? this.plan.from.x : this.swayX(), plan: this.phase === 'aim' ? null : this.plan, shot: this.shot, outcome: this.outcome, time: this.time, ball: this.ball.position, caught: this.caught }, dt);
   }
 
   /** Clip registrata portata nel mondo: il collo del piede, all'impatto, tocca la palla. */
