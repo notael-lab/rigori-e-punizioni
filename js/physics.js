@@ -9,6 +9,8 @@ export const WALL_DIST = 9.15;
 export const KEEPER_Z = 0.35;
 const POST = 0.12;
 const PLAYER_H = 1.82;
+/** Istante dello stacco della barriera dopo il calcio. */
+export const JUMP_AT = 0.09;
 
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -84,10 +86,10 @@ export function createWall(ball, side, count, jump) {
   const right = { x: -f.z, z: f.x };
   const offsets = Array.from({ length: count }, (_, i) => (i - (count - 1) / 2) * 0.54);
   return {
-    f, right, offsets, jump,
+    f, right, offsets, jump, air: Math.sqrt((8 * jump) / G) || 1, // durata del salto con gravità reale
     center: { x: ball.x + f.x * WALL_DIST, z: ball.z + f.z * WALL_DIST },
     height(t) {
-      const u = (t - 0.04) / 0.72;
+      const u = (t - JUMP_AT) / this.air;
       return u <= 0 || u >= 1 ? 0 : jump * 4 * u * (1 - u);
     },
   };

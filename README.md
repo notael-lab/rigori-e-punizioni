@@ -34,9 +34,15 @@ npm test    # fisica, regole e curva di difficoltà
 | `js/physics.js` | traiettorie, barriera, portiere, esito del tiro |
 | `js/levels.js` | livelli e parametri di difficoltà |
 | `js/world.js` | regia 3D, telecamera, animazioni |
-| `js/figure.js` | calciatori |
+| `js/figure.js` | corpo dei calciatori: superfici, scheletro, cinematica |
+| `js/motion.js`, `js/motion-data.js` | motion capture: rincorsa, calcio, salto, attesa |
+| `js/keeper.js` | portiere: passi, tuffo, caduta fisica |
 | `js/stadium.js` | prato, porta, pubblico, luci |
 | `js/main.js` | schermate e punteggio |
+
+## Movimenti
+
+I dati usati provengono da mocap.cs.cmu.edu. Il database è stato creato con il finanziamento NSF EIA-0196217. Le clip si rigenerano con `tools/extract_motion.py`.
 
 ## Licenze di terzi
 
