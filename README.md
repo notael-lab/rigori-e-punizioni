@@ -37,6 +37,7 @@ npm test    # fisica, regole e curva di difficoltà
 | `js/world.js` | regia 3D, telecamera, animazioni |
 | `js/figure.js` | corpo dei calciatori: superfici, scheletro, cinematica |
 | `js/motion.js`, `js/motion-data.js` | motion capture: rincorsa, calcio, salto, attesa |
+| `js/net.js` | rete simulata a maglie e sua reazione sulla palla |
 | `js/keeper.js` | portiere: passi, tuffo, caduta fisica |
 | `js/stadium.js` | prato, porta, pubblico, luci |
 | `js/main.js` | schermate e punteggio |

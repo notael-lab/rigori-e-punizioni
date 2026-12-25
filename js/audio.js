@@ -16,6 +16,7 @@ export const audio = {
   whistle() { if (!ctx) return; for (const f of [2350, 2430]) { const o = ctx.createOscillator(), g = env(0.05, 0.32), l = ctx.createOscillator(), lg = ctx.createGain(); o.type = 'square'; o.frequency.value = f; l.frequency.value = 38; lg.gain.value = 70; l.connect(lg).connect(o.frequency); o.connect(filt('bandpass', 2400, 5)).connect(g).connect(master); o.start(); l.start(); o.stop(ctx.currentTime + 0.4); l.stop(ctx.currentTime + 0.4); } },
   post() { if (!ctx) return; for (const [f, v] of [[512, 0.35], [1290, 0.2], [2210, 0.1]]) tone('sine', f, f * 0.99, 0.75, v); },
   thud() { if (!ctx) return; tone('sine', 120, 60, 0.12, 0.6); burst(700, 0.07, 0.5); },
+  bounce(v) { if (!ctx) return; tone('sine', 105, 62, 0.09, 0.4 * v); burst(500, 0.05, 0.25 * v); },
   net() { if (!ctx) return; burst(3200, 0.22, 0.28); },
 };
 const src = (loop) => { const s = ctx.createBufferSource(); s.buffer = noise; s.loop = !!loop; return s; };

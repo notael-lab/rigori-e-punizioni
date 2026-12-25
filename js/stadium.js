@@ -1,5 +1,6 @@
 // Stadio, prato, porta, pubblico e luci.
 import * as T from '../vendor/three.min.js';
+import { Net } from './net.js';
 import { GOAL_W, GOAL_H, mulberry } from './physics.js';
 
 export const THEMES = {
@@ -136,39 +137,8 @@ function makeGoal() {
   }
   bar(v(-W, H, 0), v(W, H, 0), 0.06, white); bar(v(-W, 0.02, -D), v(W, 0.02, -D), 0.025, white);
 
-  // Rete: griglie di segmenti; il fondo si gonfia all'impatto.
-  const P = [];
-  const grid = (nu, nv, f) => {
-    for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
-      if (i < nu) P.push(...f(i / nu, j / nv), ...f((i + 1) / nu, j / nv));
-      if (j < nv) P.push(...f(i / nu, j / nv), ...f(i / nu, (j + 1) / nv));
-    }
-  };
-  const sag = (u) => -0.05 * Math.sin(u * Math.PI);
-  grid(62, 21, (u, w) => [(u * 2 - 1) * W, w * H * 0.985, -D + 0.12 * Math.sin(w * Math.PI) * 0.5]);
-  grid(62, 16, (u, w) => [(u * 2 - 1) * W, H - 0.015 * w * w + sag(w), -w * D]);
-  for (const s of [-1, 1]) grid(16, 21, (u, w) => [s * W, w * H * 0.985, -u * D]);
-  const base = new Float32Array(P), geo = new T.BufferGeometry();
-  geo.setAttribute('position', new T.BufferAttribute(base.slice(), 3).setUsage(T.DynamicDrawUsage));
-  const mat = new T.LineBasicMaterial({ color: '#eef2f4', transparent: true, opacity: 0.55 });
-  const net = new T.LineSegments(geo, mat); net.frustumCulled = false; grp.add(net);
-  let hit = null;
-  return {
-    group: grp, netMaterial: mat,
-    impact(p, power) { hit = { x: p.x, y: p.y, z: p.z, power, t: 0 }; },
-    update(dt) {
-      if (!hit) return;
-      hit.t += dt;
-      const a = geo.attributes.position.array, k = hit.power * Math.exp(-hit.t * 2.6) * (0.35 + 0.65 * Math.cos(hit.t * 13)) * Math.min(1, hit.t * 22);
-      for (let i = 0; i < a.length; i += 3) {
-        const dx = base[i] - hit.x, dy = base[i + 1] - hit.y, dz = base[i + 2] + 1.9;
-        const w = Math.exp(-(dx * dx + dy * dy) / 0.85 - dz * dz * 1.2);
-        a[i + 2] = base[i + 2] - k * w; a[i + 1] = base[i + 1] + k * w * 0.1;
-      }
-      geo.attributes.position.needsUpdate = true;
-      if (hit.t > 2.2) hit = null;
-    },
-  };
+  const net = new Net(); grp.add(net.mesh);
+  return { group: grp, net, netMaterial: net.material, update: (dt) => net.update(dt) };
 }
 
 // --- pubblico ---------------------------------------------------------------

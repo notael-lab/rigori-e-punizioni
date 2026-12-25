@@ -69,7 +69,7 @@ export class World {
   }
 
   place(setup, theme) {
-    this.setup = setup; this.phase = 'aim'; this.t = 0; this.outcome = null; this.caught = false;
+    this.setup = setup; this.phase = 'aim'; this.t = 0; this.outcome = null; this.caught = this.scored = this.netted = false; this.stadium.goal.net.release();
     this.stadium.setTheme(theme); this.stadium.focus(setup.ball);
     this.ball.position.set(setup.ball.x, BALL_R + 0.012, setup.ball.z); this.vel.set(0, 0, 0);
     this.ball.rotation.set(0.4, 0.7, 0.2);
@@ -167,32 +167,33 @@ export class World {
     if (o.result === 'post') { this.vel.x *= -0.5; this.vel.z *= -0.42; this.shake = 0.9; }
     if (o.result === 'bar') { this.vel.y = 3.5 * Math.sign(p.y - 2.5 || 1); this.vel.z *= -0.4; this.shake = 0.9; }
     if (o.result === 'goal') { this.stadium.cheer = 1.7; if (o.viaPost) this.vel.x *= -0.35; }
+    if (o.result === 'post' || o.result === 'bar' || o.viaPost) this.stadium.goal.net.knock(p, 5);
+    this.spin.set(v.z, this.shot.bulge * 8, -v.x).multiplyScalar(this.shot.ground ? 1 / BALL_R : -3); this.netted = false;
     this.cb('impact');
   }
 
+  /** Palla libera: aria, rete, rimbalzi e rotolamento. */
   loose(dt) {
-    const b = this.ball.position, v = this.vel;
+    const b = this.ball.position, v = this.vel, w = this.spin, net = this.stadium.goal.net;
     if (this.caught) { b.lerp(this.keeper.ballPoint(V()), 1 - Math.exp(-dt * 40)); return; }
-    const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n;
+    const n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n, q = V();
     for (let i = 0; i < n; i++) {
-      v.y -= G * h; b.addScaledVector(v, h);
-      if (b.y < BALL_R) { b.y = BALL_R; v.y = Math.abs(v.y) > 0.6 ? -v.y * 0.5 : 0; v.x *= 0.86; v.z *= 0.86; }
-      if (b.y < BALL_R + 0.01) { const f = Math.exp(-h * 0.9); v.x *= f; v.z *= f; }
-      if (this.scored) {
-        const W = GOAL_W / 2 - 0.05;
-        if (b.z < -1.72) { if (!this.netted) { this.netted = true; this.stadium.goal.impact(b, Math.min(0.75, Math.abs(v.z) * 0.032)); this.cb('net'); } b.z = Math.max(b.z, -2.05); v.z = Math.abs(v.z) * 0.07; v.x *= 0.25; v.y *= 0.3; }
-        if (Math.abs(b.x) > W && b.z < -0.1) { b.x = Math.sign(b.x) * W; v.x *= -0.15; v.z *= 0.5; }
-        if (b.y > 2.36) { b.y = 2.36; v.y = -Math.abs(v.y) * 0.2; }
-        if (b.z > -0.25 && v.z > 0) v.z = 0;
-      } else {
-        this.netted = false;
-        if (b.z < -6 && b.z > -7 && b.y < 1.1) { b.z = -6; v.z = Math.abs(v.z) * 0.35; }
-        if (b.z < -10) { v.multiplyScalar(0.9); }
+      v.y -= G * h; v.multiplyScalar(1 - 0.011 * v.length() * h);
+      const hit = net.push(b, v, h, this.scored);
+      if (hit > 1.5 && !this.netted) { this.netted = true; this.cb('net'); w.multiplyScalar(0.4); }
+      b.addScaledVector(v, h);
+      if (b.y <= BALL_R) {
+        b.y = BALL_R; const roll = q.set(v.z, 0, -v.x).divideScalar(BALL_R);
+        if (v.y < -0.45) { this.bounce(-v.y); v.y *= -0.6; v.x *= 0.88; v.z *= 0.88; w.lerp(roll, 0.6); } // rimbalzo sull'erba
+        else { v.y = 0; const s = Math.hypot(v.x, v.z), k = s > 0 ? Math.max(0, s - (0.7 + 0.45 * s) * h) / s : 0; v.x *= k; v.z *= k; w.lerp(roll, 1 - Math.exp(-h * 25)); }
       }
+      if (!this.scored && b.z < -6 && b.z > -7 && b.y < 1.1 && v.z < 0) { b.z = -6; v.z *= -0.35; }
+      if (b.z < -10) v.multiplyScalar(0.96);
     }
-    if (!this.scored || !this.netted) { const d = v.length() * dt; if (d > 1e-4) this.ball.rotateOnWorldAxis(V(v.z, 0, -v.x).normalize(), d / BALL_R); }
-    if (this.phase !== 'after') this.netted = false;
+    const s = w.length(); if (s > 0.01) this.ball.rotateOnWorldAxis(q.copy(w).divideScalar(s), s * dt);
   }
+
+  bounce(speed) { if (speed > 1) this.cb('bounce', Math.min(1, speed / 7)); }
 
   // --- animazioni -----------------------------------------------------------
   animate(dt) {

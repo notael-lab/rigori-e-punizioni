@@ -78,7 +78,8 @@ function shoot(sw) {
   if (!save.seen) { save.seen = true; store(); }
   const s = run.setup, shot = createShot({ ball: s.ball, target: world.goalPoint(sw.end.x, sw.end.y), power: sw.power, bend: sw.bend, kind: s.kind, wind: s.wind });
   const plan = planKeeper(shot, world.swayX(), s.skill), out = resolveShot(shot, s.wall, plan);
-  world.kick(shot, out, plan, (ev) => {
+  world.kick(shot, out, plan, (ev, x) => {
+    if (ev === 'bounce') audio.bounce(x);
     if (ev === 'kick') { audio.kick(sw.power); vibrate(12); audio.swell(0.12, 0.3); }
     if (ev === 'net') audio.net();
     if (ev === 'impact') result(shot, out);

@@ -109,7 +109,7 @@ export class Keeper extends Figure {
 
     // cosce e tibie non ruotano più in fretta di quelle di un atleta
     const el = Math.max(1e-3, t - (D.lt ?? t - 1 / 60)); D.lt = t; D.legs ??= [0, 3, 9, 12].map((o) => V().fromArray(D.p0, LEG + o));
-    [0, 3, 9, 12].forEach((o, i) => { const a = D.legs[i], b = V().fromArray(p, LEG + o), ang = a.angleTo(b), max = (o % 9 ? 19 : 15) * el; if (ang > max) b.lerpVectors(a, b, max / ang).normalize(); a.copy(b); b.toArray(p, LEG + o); });
+    [0, 3, 9, 12].forEach((o, i) => { const a = D.legs[i], b = V().fromArray(p, LEG + o).lerp(a, Math.exp(-el * lerp(90, 34, at(0.25, 0.45)))).normalize(), ang = a.angleTo(b), max = (o % 9 ? 17 : 13) * el; if (ang > max) b.lerpVectors(a, b, max / ang).normalize(); a.copy(b); b.toArray(p, LEG + o); });
 
     // braccia: prima caricano verso il basso, poi frustano ad arco fino al punto d'incontro
     this.fk(p); const across = V(upC.y, -upC.x, 0), c = this.j.chest;
@@ -163,10 +163,22 @@ function sidePose(fig, s, caught) {
   setQ(p, 3, mix(1, 0.02, 0), f); setQ(p, 7, mix(1, 0.1, caught ? 0.28 : 0.1), f); setQ(p, 11, mix(1, 0.3, 0.25), V(0, 0.1, 1));
   for (let i = 0; i < 2; i++) {
     const n = i === near, l = LEG + i * 9, r = ARM + i * 9;
-    setD(p, l, n ? mix(-0.95, 0, 0.3) : mix(-0.72, 0.05, 0.62)); setD(p, l + 3, n ? mix(-0.8, 0, -0.55) : mix(-0.72, -0.08, -0.62)); setD(p, l + 6, mix(-0.75, 0, 0.5));
+    setD(p, l, n ? mix(-0.93, -0.05, 0.34) : mix(-0.7, -0.03, 0.7)); setD(p, l + 3, n ? mix(-0.8, -0.08, -0.58) : mix(-0.74, -0.2, -0.5)); setD(p, l + 6, mix(-0.75, 0, 0.5));
     setD(p, r, n ? mix(0.86, -0.1, 0.5) : mix(0.2, -0.05, 0.95)); setD(p, r + 3, n ? mix(0.8, 0, 0.6) : mix(0.55, -0.55, 0.6)); setD(p, r + 6, a);
   }
   if (caught) { const j = fig.fk(p), c = j.chest.clone().add(mix(0.1, 0, 0.36)); for (let i = 0; i < 2; i++) { const y = (i === near ? -1 : 1) * 0.1; fig.ik(p, ARM, i, c.clone().add(V(0, y, 0)), mix(-0.8, y > 0 ? 0.6 : 0.1, i === near ? 0.7 : 0.1)); } }
+  return p;
+}
+
+/** In volo dopo il contatto: ancora disteso, gambe morbide che restano più alte. */
+function airPose(fig, s) {
+  const p = sidePose(fig, s, false), near = s > 0 ? 1 : 0, m = (x, y, z) => V(s * x, y, z);
+  setQ(p, 3, m(1, -0.1, 0.02), V(s * 0.1, 0.05, 1)); setQ(p, 7, m(1, -0.16, 0.12), V(0, 0, 1)); setQ(p, 11, m(1, 0.3, 0.2), V(0, -0.1, 1));
+  for (let i = 0; i < 2; i++) {
+    const n = i === near, l = LEG + i * 9, r = ARM + i * 9;
+    setD(p, l, n ? m(-0.95, 0.06, 0.12) : m(-0.8, 0.22, 0.42)); setD(p, l + 3, n ? m(-0.85, 0.05, -0.45) : m(-0.75, 0.05, -0.62));
+    setD(p, r, n ? m(0.9, -0.1, 0.36) : m(0.86, 0.12, 0.42)); setD(p, r + 3, n ? m(0.95, 0.08, 0.26) : m(0.93, -0.26, 0.2)); setD(p, r + 6, m(0.9, 0, 0.35));
+  }
   return p;
 }
 
@@ -186,7 +198,7 @@ class Ragdoll {
     const { s } = D;
     const get = (p) => { const j = fig.fk(p); return [j.pelvis, j.neck, j.head, ...j.hip, ...j.sh, ...j.elbow, ...j.wrist, ...j.knee, ...j.ankle].map((v) => v.clone()); };
     const a = get(last), b = (this.p = get(fig.pose)), h = 1 / Math.max(dt, 0.004); this.scale = fig.scale;
-    this.goals = [sidePose(fig, s, caught), propPose(fig, s, caught)].map((p) => { const g = get(p), m = mean(g); return g.map((v) => v.sub(m)); });
+    this.goals = [sidePose(fig, s, caught), propPose(fig, s, caught), airPose(fig, s)].map((p) => { const g = get(p), m = mean(g); return g.map((v) => v.sub(m)); });
     this.v = b.map((v, i) => { const u = v.clone().sub(a[i]).multiplyScalar(h); return u.clampLength(0, 8.5); });
     // evita scatti: le velocità dei singoli punti tendono a quella del bacino
     const m = V(clamp(D.vx, -4.4, 4.4), clamp(D.vy - G * D.Tf, -3, 1.4), 0.1); this.v.forEach((v) => v.lerp(m, 0.55));
@@ -201,8 +213,9 @@ class Ragdoll {
       this.acc -= h; this.age += h;
       p.forEach((q, i) => { old[i].copy(q); v[i].y -= G * h; q.addScaledVector(v[i], h); });
       // controllo muscolare: ogni parte cerca la posa di caduta attorno al baricentro, senza spingere il corpo
-      const c = mean(p), up = ease((this.age - 0.95) / 0.7), k = (0.003 + 0.017 * ease(this.age / 0.35)) * (1 - 0.8 * ease((this.age - 0.45) / 0.3) * (1 - up));
-      p.forEach((q, i) => q.add(d.copy(this.goals[0][i]).lerp(this.goals[1][i], up).add(c).sub(q).multiplyScalar(k)));
+      if (this.land === undefined && [0, 3, 4, 5, 6].some((i) => p[i].y < RAD[i] + 0.03)) this.land = this.age; // in volo resta disteso, si raccoglie solo a terra
+      const down = this.land === undefined ? 0 : ease((this.age - this.land - 0.05) / 0.45), c = mean(p), up = ease((this.age - (this.land ?? 9) - 0.75) / 0.8), k = (0.003 + 0.017 * ease(this.age / 0.35)) * (1 - 0.8 * ease((this.age - 0.45) / 0.3) * (1 - up));
+      p.forEach((q, i) => q.add(d.copy(this.goals[2][i]).lerp(this.goals[0][i], down).lerp(this.goals[1][i], up).add(c).sub(q).multiplyScalar(k)));
       for (let n = 0; n < 9; n++) {
         const pull = (i, k, l, w) => { d.subVectors(p[k], p[i]); const x = d.length() || 1e-5; d.multiplyScalar(((x - l) / x) * 0.5 * w); p[i].add(d); p[k].sub(d); };
         STICKS.forEach(([i, k], s) => pull(i, k, this.len[s], 1));
